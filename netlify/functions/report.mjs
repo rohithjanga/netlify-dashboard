@@ -32,6 +32,7 @@ export const REPORTS = Object.fromEntries([
   "dash-visits",
   "dash-msr",
   "dash-margazhi",
+  "ie-2026-holiday",
 ].map((name) => [name, `${PREFIX}${name}.json`]));
 
 function env(name) {

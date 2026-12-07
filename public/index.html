@@ -1005,6 +1005,7 @@
   // reasoning). Order below matches the exact order the user specified, with Meditators/Future
   // Meditators kept first and Ashram visitors kept last (neither was part of the reorg request).
   var TAB_DEFS = [
+    { key: "ie_holiday_2026", label: "IE 2026 holiday", type: "embed", src: "ie-2026-holiday/" },
     { key: "ieo", label: "IEO", type: "ieo", defaultSortKey: "total", defaultSortDir: "desc", defaultSortKey2: "start", defaultSortDir2: "desc", defaultSortKey3: "total", defaultSortDir3: "desc" },
     { key: "ie_city", label: "IE City", showCenter: true, type: "programs" },
     { key: "ie_iii", label: "IE iii", showCenter: false, type: "programs" },
@@ -1760,7 +1761,7 @@
   // same name links to it directly. Any tab not listed here is added under "Other", so a new
   // tab can never become unreachable.
   var NAV_GROUPS = [
-    { label: "IE", keys: ["ieo", "ie_city", "ie_iii", "iycla_ie", "msr"] },
+    { label: "IE", keys: ["ie_holiday_2026", "ieo", "ie_city", "ie_iii", "iycla_ie", "msr"] },
     { label: "Hatha", keys: ["hatha_iii", "hatha_city"] },
     { label: "Advanced program", keys: ["advanced"], direct: true },
     { label: "Centers", keys: ["iiis", "iycla"] },
@@ -5723,6 +5724,44 @@
     content.appendChild(cityCard);
   }
 
+  // ---------- Embedded page tabs (IE 2026 holiday) ----------
+  // A tab of type "embed" shows a stand-alone page of this site in a frame — the IE 2026
+  // holiday leaderboard lives at /ie-2026-holiday/ so it can also be opened (and, if
+  // enabled, shared without login) on its own. The page reports its height so the frame
+  // grows with it. On a file:// copy of this dashboard the page is not present.
+  var embedHeightListening = false;
+  function renderEmbedTab(content, tabDef) {
+    var bar = document.createElement("div");
+    bar.className = "card";
+    var head = buildCardHead(tabDef.label, "Opens on its own at /" + tabDef.src.replace(/\/$/, "") + " — refreshed daily from the warehouse");
+    var link = document.createElement("a");
+    link.href = tabDef.src;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Open full page ↗";
+    link.style.fontWeight = "700";
+    head.appendChild(link);
+    bar.appendChild(head);
+    content.appendChild(bar);
+    var frame = document.createElement("iframe");
+    frame.src = tabDef.src;
+    frame.title = tabDef.label;
+    frame.style.width = "100%";
+    frame.style.height = "1800px";
+    frame.style.border = "0";
+    frame.style.borderRadius = "14px";
+    frame.style.display = "block";
+    content.appendChild(frame);
+    if (!embedHeightListening) {
+      embedHeightListening = true;
+      window.addEventListener("message", function (e) {
+        if (e.origin !== window.location.origin || !e.data || !e.data.ieHolidayHeight) return;
+        var f = document.querySelector('#content iframe');
+        if (f) f.style.height = Math.max(600, e.data.ieHolidayHeight + 20) + "px";
+      });
+    }
+  }
+
   function render() {
     setActiveTab();
     var tabDef = TAB_DEFS.filter(function (t) { return t.key === state.tab; })[0];
@@ -5739,6 +5778,8 @@
       renderMeditatorsTab(content, tabDef);
     } else if (tabDef.type === "non_meditators") {
       renderNonMeditatorsTab(content, tabDef);
+    } else if (tabDef.type === "embed") {
+      renderEmbedTab(content, tabDef);
     } else if (tabDef.type === "msr") {
       renderMsrTab(content, tabDef);
     } else if (tabDef.type === "margazhi") {

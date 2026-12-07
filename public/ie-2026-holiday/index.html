@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IE 2026 Holiday</title>
+<meta name="description" content="Inner Engineering Online registrations by city centre and region during the 2026 holiday campaign.">
+<!--
+  IE 2026 holiday campaign page. Styled after ieo-leaderboard.vercel.app.
+  Data: /api/reports/ie-2026-holiday — the warehouse report `ie_2026_holiday`
+  (data-analysis-scripts/knowledge/warehouse/exports/dataAnalyticsAutomation/ie_2026_holiday.yml),
+  read from S3 by this site's report function and refreshed daily. No data is embedded here.
+  Also shown inside the dashboard under IE → "IE 2026 holiday" (as an embedded frame).
+-->
+<style>
+  :root {
+    --bg-deep: #040a42; --bg-main: #1726a3;
+    --card-bg: rgba(8, 11, 47, .72); --card-border: rgba(255, 255, 255, .16);
+    --text-main: #f6f7ff; --text-muted: rgba(246, 247, 255, .78);
+    --accent: #ff932d; --accent-strong: #ff7a17; --score: #ffe2c2;
+    --row-alt: rgba(255, 255, 255, .045); --line: rgba(255, 255, 255, .12);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text-main);
+    font-family: "Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(70rem 50rem at 12% -8%, rgba(255, 183, 120, .2), transparent 55%),
+      radial-gradient(55rem 50rem at 90% 92%, rgba(255, 125, 30, .14), transparent 60%),
+      linear-gradient(145deg, var(--bg-deep) 0%, #0c1880 42%, var(--bg-main) 100%);
+    background-attachment: fixed;
+  }
+  body.embedded { background-attachment: scroll; }
+  .page { width: min(1180px, calc(100vw - 2.2rem)); margin: 0 auto; padding: 2.2rem 0 3rem; }
+  .condensed { font-family: "Avenir Next Condensed", "Arial Narrow", "Avenir Next", sans-serif; }
+
+  /* hero */
+  .hero { text-align: center; margin-bottom: 1.6rem; }
+  .hero-kicker { margin: 0 0 .35rem; color: var(--accent); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; font-size: .8rem; }
+  .hero-title { margin: 0; text-transform: uppercase; letter-spacing: .06em; font-size: clamp(1.5rem, 2.1vw + 1rem, 2.5rem); font-weight: 800; }
+  .hero-meta { margin: .5rem 0 0; color: var(--text-muted); font-size: .95rem; }
+  .status { display: inline-block; margin-top: .7rem; padding: .3rem .8rem; border-radius: 999px; font-weight: 700; font-size: .88rem;
+            background: rgba(255, 147, 45, .16); color: var(--score); border: 1px solid rgba(255, 147, 45, .4); }
+  .overall { margin: .9rem 0 0; font-size: clamp(1.1rem, 1vw + .9rem, 1.5rem); font-weight: 800; color: var(--score); }
+  .overall .num { font-size: clamp(1.8rem, 2vw + 1.2rem, 2.7rem); font-variant-numeric: tabular-nums; margin-left: .35rem; }
+  .overall .new { display: block; font-size: .92rem; font-weight: 600; color: var(--text-muted); margin-top: .2rem; }
+  .pills { margin: .8rem auto 0; display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+  .pill { display: inline-flex; gap: .4rem; align-items: center; padding: .34rem .75rem; border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, .2); background: rgba(8, 11, 47, .5); color: var(--score);
+          font-size: .88rem; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255, 147, 45, .22); }
+  .pill .lbl { color: var(--text-main); font-weight: 600; }
+  .updated { margin: .7rem 0 0; color: var(--text-muted); font-size: .84rem; }
+
+  /* leaderboard columns */
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .column { position: relative; overflow: hidden; border: 1px solid var(--card-border); border-radius: 18px;
+            background: linear-gradient(170deg, rgba(5, 10, 61, .78), var(--card-bg)); box-shadow: 0 22px 46px rgba(0, 0, 0, .28); }
+  .column::before { content: ""; position: absolute; inset: 0 auto auto 0; width: 100%; height: 5px;
+                    background: linear-gradient(90deg, var(--accent), var(--accent-strong)); }
+  .column-header { margin: 0; padding: 1rem 1rem .25rem; font-size: 1.24rem; text-transform: uppercase; letter-spacing: .08em; }
+  .column-total { margin: 0; padding: 0 1rem .4rem; color: var(--score); font-size: .95rem; font-weight: 700; }
+  .column-total .new { color: var(--text-muted); font-weight: 600; margin-left: .4rem; }
+  .entries { margin: 0; padding: .2rem .7rem .8rem; list-style: none; }
+  .entry { display: grid; grid-template-columns: 2.1rem 1fr auto auto; align-items: center; gap: .5rem;
+           padding: .5rem .35rem; border-radius: 10px; }
+  .entry:nth-child(odd) { background: var(--row-alt); }
+  .entry.is-other .city { color: var(--text-muted); font-style: italic; }
+  .rank { font-size: .82rem; color: rgba(255, 255, 255, .7); font-weight: 700; }
+  .city { font-size: .98rem; line-height: 1.22; }
+  .score { font-size: 1.06rem; color: var(--score); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .delta { font-size: .78rem; font-weight: 700; color: #9ff0b5; min-width: 2.4rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .delta.zero { color: rgba(255, 255, 255, .35); }
+  .board-note { margin: .7rem .2rem 0; color: var(--text-muted); font-size: .84rem; }
+  .outside { margin-top: 1rem; display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; color: var(--text-muted); font-size: .9rem; }
+
+  /* period section */
+  .section { margin-top: 2.2rem; border: 1px solid var(--card-border); border-radius: 18px;
+             background: linear-gradient(170deg, rgba(5, 10, 61, .78), var(--card-bg)); padding: 1.1rem 1.1rem 1.2rem; }
+  .section h2 { margin: 0; font-size: 1.15rem; text-transform: uppercase; letter-spacing: .08em; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+  .section-sub { margin: .25rem 0 0; color: var(--text-muted); font-size: .86rem; }
+  .seg { display: inline-flex; border: 1px solid var(--card-border); border-radius: 999px; padding: 3px; background: rgba(0, 0, 0, .2); }
+  .seg button { appearance: none; border: 0; background: none; color: var(--text-muted); font: inherit; font-weight: 700;
+                font-size: .88rem; padding: .38rem .95rem; border-radius: 999px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: linear-gradient(90deg, var(--accent), var(--accent-strong)); color: #1a0e00; }
+  .chart { margin: .4rem 0 1rem; }
+  .chart svg { width: 100%; height: 150px; display: block; }
+  .chart .bar { fill: var(--accent); }
+  .chart .bar.today { fill: var(--score); }
+  .chart .axis { fill: var(--text-muted); font-size: 10px; }
+  .chart .gl { stroke: var(--line); stroke-width: 1; }
+  h3 { margin: 1.1rem 0 .5rem; font-size: .95rem; letter-spacing: .06em; text-transform: uppercase; color: var(--score); }
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--line); }
+  table { border-collapse: collapse; width: max-content; min-width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: .45rem .7rem; text-align: right; white-space: nowrap; font-size: .9rem; border-bottom: 1px solid var(--line); }
+  thead th { position: sticky; top: 0; background: #0b1470; color: var(--text-muted); font-weight: 700; font-size: .8rem; }
+  th.name, td.name { text-align: left; position: sticky; left: 0; background: #0a1260; z-index: 1; min-width: 11rem; }
+  thead th.name { z-index: 2; }
+  td.total, th.total { font-weight: 800; color: var(--score); background: rgba(255, 147, 45, .08); }
+  tr.group td { background: rgba(255, 147, 45, .14); color: var(--score); font-weight: 800; text-align: left; letter-spacing: .05em; text-transform: uppercase; font-size: .8rem; }
+  tr.group td.name { background: #2a1d4f; }
+  tr.sum td { font-weight: 800; color: var(--score); border-top: 2px solid var(--line); }
+  td.zero { color: rgba(255, 255, 255, .3); }
+  .note { margin: .8rem 0 0; color: var(--text-muted); font-size: .82rem; line-height: 1.45; }
+  .error { margin: 2rem auto; max-width: 640px; text-align: center; padding: 1.2rem; border-radius: 14px;
+           border: 1px solid rgba(255, 147, 45, .45); background: rgba(8, 11, 47, .6); }
+  footer { margin-top: 2rem; text-align: center; color: var(--text-muted); font-size: .8rem; }
+
+  @media (max-width: 980px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) {
+    .board { grid-template-columns: 1fr; }
+    .page { width: calc(100vw - 2rem); padding-top: 1.5rem; }
+    th.name, td.name { min-width: 8.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page" id="app">
+  <header class="hero">
+    <p class="hero-kicker">Inner Engineering</p>
+    <h1 class="hero-title condensed">IE 2026 Holiday</h1>
+    <p class="hero-meta" id="dates">City center leaderboard · loading…</p>
+    <span class="status" id="status" hidden></span>
+    <p class="overall" id="overall">Overall Total: <span class="num">--</span></p>
+    <div class="pills" id="pills"></div>
+    <p class="updated" id="updated">Loading last updated time…</p>
+  </header>
+
+  <main id="main">
+    <section class="board" id="board" aria-label="Registrations by city center, per region"></section>
+    <p class="board-note" id="boardNote"></p>
+    <div class="outside" id="outside"></div>
+
+    <section class="section" aria-labelledby="periodTitle">
+      <div class="section-head">
+        <div>
+          <h2 class="condensed" id="periodTitle">New registrations by period</h2>
+          <p class="section-sub" id="periodSub"></p>
+        </div>
+        <div class="seg" role="group" aria-label="Period">
+          <button type="button" data-period="day" aria-pressed="true">Day</button>
+          <button type="button" data-period="week" aria-pressed="false">Week</button>
+          <button type="button" data-period="month" aria-pressed="false">Month</button>
+        </div>
+      </div>
+      <div class="chart" id="chart" aria-hidden="true"></div>
+      <h3>By region</h3>
+      <div class="table-wrap"><table id="regionTable"></table></div>
+      <h3>By city center</h3>
+      <div class="table-wrap"><table id="cityTable"></table></div>
+      <p class="note">
+        Counts are new Inner Engineering Online registrations on the North America platform, by the
+        registrant's satsang center, per day in US Central time. Sub-centers are included in their main
+        city center (San Francisco = SF City, East Bay and South Bay; Toronto = all Toronto centers).
+        “Other” is a center in that region that is not one of the main city centers. Latin America,
+        Outside North America and Unassigned are shown separately and included in the overall total.
+      </p>
+    </section>
+  </main>
+  <footer id="footer">Source: Isha data warehouse · refreshed daily</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var DATA_URL = "/api/reports/ie-2026-holiday";
+  var REGIONS = ["West", "Midwest", "East"];
+  var OUTSIDE = ["Latin America", "Outside North America", "Unassigned"];
+  var fmt = new Intl.NumberFormat("en-US");
+  var embedded = window.self !== window.top;
+  if (embedded) document.body.classList.add("embedded");
+  var period = "day";
+  var R = null;            // the report, as published
+  var V = null;            // figures computed from it
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function d(s) { return new Date(s + "T00:00:00Z"); }
+  function iso(x) { return x.toISOString().slice(0, 10); }
+  function addDays(s, n) { var x = d(s); x.setUTCDate(x.getUTCDate() + n); return iso(x); }
+  function daysBetween(a, b) { return Math.round((d(b) - d(a)) / 864e5); }
+  function short(s) { return d(s).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
+  function long(s) { return d(s).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }); }
+  function monthLabel(s) { return d(s).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }); }
+
+  // ---- figures from the report's own tables ----
+  function compute(report) {
+    var c = report.campaign[0];
+    var start = c.campaignStart, end = c.campaignEnd, today = c.today;
+    var last = today < start ? null : (today > end ? end : today);   // last day that has happened
+    var days = [];
+    if (last) for (var x = start; x <= last; x = addDays(x, 1)) days.push(x);
+
+    // Campaign weeks run Monday–Sunday from the start (Dec 14 is a Monday); months are calendar months.
+    function weekOf(day) {
+      var i = Math.floor(daysBetween(start, day) / 7);
+      var ws = addDays(start, 7 * i), we = addDays(ws, 6);
+      if (we > end) we = end;
+      return { key: ws, label: "Week " + (i + 1), sub: short(ws) + " – " + short(we) };
+    }
+    function monthOf(day) {
+      var ms = day.slice(0, 7) + "-01";
+      var from = ms < start ? start : ms;
+      var me = iso(new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7), 0)));
+      var to = me > end ? end : me;
+      return { key: ms, label: monthLabel(ms), sub: short(from) + " – " + short(to) };
+    }
+    var bucketOf = { day: function (day) { return { key: day, label: short(day), sub: d(day).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) }; },
+                     week: weekOf, month: monthOf };
+
+    var periods = { day: [], week: [], month: [] }, seen = { day: {}, week: {}, month: {} };
+    days.forEach(function (day) {
+      ["day", "week", "month"].forEach(function (p) {
+        var b = bucketOf[p](day);
+        if (!seen[p][b.key]) { seen[p][b.key] = true; periods[p].push(b); }
+      });
+    });
+
+    var cityTotal = {}, cityByPeriod = { day: {}, week: {}, month: {} }, cityLatest = {};
+    report.daily.forEach(function (r) {
+      if (!last || r.day > last || r.day < start) return;
+      var k = r.region + "|" + r.city;
+      cityTotal[k] = (cityTotal[k] || 0) + r.registrations;
+      if (r.day === last) cityLatest[k] = (cityLatest[k] || 0) + r.registrations;
+      ["day", "week", "month"].forEach(function (p) {
+        var bk = bucketOf[p](r.day).key;
+        var m = cityByPeriod[p][k] = cityByPeriod[p][k] || {};
+        m[bk] = (m[bk] || 0) + r.registrations;
+      });
+    });
+    var rows = report.centers.map(function (c2) {
+      var k = c2.region + "|" + c2.city;
+      return { region: c2.region, city: c2.city, tier: c2.tier, isCenter: c2.isCenter,
+               total: cityTotal[k] || 0, latest: cityLatest[k] || 0, byPeriod: cityByPeriod, key: k };
+    });
+    function regionSum(region, field) {
+      return rows.filter(function (r) { return r.region === region; }).reduce(function (a, r) { return a + r[field]; }, 0);
+    }
+    return { c: c, start: start, end: end, today: today, last: last, days: days, periods: periods,
+             rows: rows, cityByPeriod: cityByPeriod, regionSum: regionSum };
+  }
+
+  function sumPeriod(rows, p, key) {
+    return rows.reduce(function (a, r) { return a + ((V.cityByPeriod[p][r.key] || {})[key] || 0); }, 0);
+  }
+
+  // ---- rendering ----
+  function renderHero() {
+    var c = V.c;
+    document.getElementById("dates").textContent =
+      "City center leaderboard · " + long(V.start) + " – " + long(V.end);
+    var status = document.getElementById("status");
+    status.hidden = false;
+    if (!V.last) {
+      var n = daysBetween(V.today, V.start);
+      status.textContent = "Starts in " + n + " day" + (n === 1 ? "" : "s") + " · " + short(V.start);
+    } else if (V.today > V.end) {
+      status.textContent = "Campaign ended " + short(V.end) + " · " + c.daysTotal + " days";
+    } else {
+      status.textContent = "Day " + (daysBetween(V.start, V.last) + 1) + " of " + c.daysTotal;
+    }
+    var total = V.rows.reduce(function (a, r) { return a + r.total; }, 0);
+    var latest = V.rows.reduce(function (a, r) { return a + r.latest; }, 0);
+    var ov = document.getElementById("overall");
+    ov.textContent = "Overall Total:";
+    ov.appendChild(el("span", "num", fmt.format(total)));
+    if (V.last) ov.appendChild(el("span", "new", "+" + fmt.format(latest) + " on " + short(V.last)));
+    var pills = document.getElementById("pills");
+    pills.textContent = "";
+    REGIONS.concat(OUTSIDE).forEach(function (rg) {
+      var p = el("span", "pill");
+      p.appendChild(el("span", "lbl", rg));
+      p.appendChild(document.createTextNode(fmt.format(V.regionSum(rg, "total"))));
+      pills.appendChild(p);
+    });
+    var gen = R.provenance && R.provenance.generatedAt;
+    var lastReg = c.lastRegistrationAt;
+    document.getElementById("updated").textContent =
+      (gen ? "Last updated " + new Date(gen).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" }) : "") +
+      (lastReg ? " · latest registration " + new Date(lastReg + "Z").toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }) + " CT" : "");
+  }
+
+  function renderBoard() {
+    var board = document.getElementById("board");
+    board.textContent = "";
+    REGIONS.forEach(function (rg) {
+      var col = el("article", "column");
+      col.dataset.region = rg.toLowerCase();
+      col.appendChild(el("h2", "column-header condensed", rg + " Centers"));
+      var tot = el("p", "column-total", "Total: " + fmt.format(V.regionSum(rg, "total")));
+      if (V.last) tot.appendChild(el("span", "new", "+" + fmt.format(V.regionSum(rg, "latest")) + " " + short(V.last)));
+      col.appendChild(tot);
+      var list = el("ol", "entries");
+      var centers = V.rows.filter(function (r) { return r.region === rg && r.isCenter; })
+        .sort(function (a, b) { return b.total - a.total || a.city.localeCompare(b.city); });
+      var other = V.rows.filter(function (r) { return r.region === rg && !r.isCenter; });
+      var rank = 0, prev = null;
+      centers.forEach(function (r, i) {
+        if (r.total !== prev) { rank = i + 1; prev = r.total; }
+        list.appendChild(entry(String(rank), r, false));
+      });
+      other.forEach(function (r) { list.appendChild(entry("", r, true)); });
+      col.appendChild(list);
+      board.appendChild(col);
+    });
+    document.getElementById("boardNote").textContent = V.last
+      ? "Ranked by campaign total. Green figures are new registrations on " + short(V.last) + "."
+      : "The campaign has not started yet; every city starts at 0 on " + short(V.start) + ".";
+    var outside = document.getElementById("outside");
+    outside.textContent = "";
+    outside.appendChild(el("span", null, "Not in a region:"));
+    OUTSIDE.forEach(function (rg) {
+      var p = el("span", "pill");
+      p.appendChild(el("span", "lbl", rg));
+      p.appendChild(document.createTextNode(fmt.format(V.regionSum(rg, "total"))));
+      outside.appendChild(p);
+    });
+  }
+
+  function entry(rank, r, isOther) {
+    var li = el("li", "entry" + (isOther ? " is-other" : ""));
+    li.appendChild(el("span", "rank", rank ? "#" + rank : ""));
+    li.appendChild(el("span", "city", isOther ? "Other " + r.region : r.city));
+    li.appendChild(el("span", "score", fmt.format(r.total)));
+    var dl = el("span", "delta" + (r.latest ? "" : " zero"), V.last ? (r.latest ? "+" + fmt.format(r.latest) : "+0") : "");
+    if (V.last) dl.title = "New on " + short(V.last);
+    li.appendChild(dl);
+    return li;
+  }
+
+  function renderChart() {
+    var box = document.getElementById("chart");
+    box.textContent = "";
+    var ps = V.periods[period];
+    if (!ps.length) return;
+    var vals = ps.map(function (b) { return sumPeriod(V.rows, period, b.key); });
+    var max = Math.max.apply(null, vals.concat([1]));
+    var W = 1000, H = 150, padL = 34, padB = 22, padT = 8;
+    var bw = (W - padL) / ps.length;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img">';
+    [0, .5, 1].forEach(function (f) {
+      var y = padT + (H - padB - padT) * (1 - f);
+      svg += '<line class="gl" x1="' + padL + '" x2="' + W + '" y1="' + y + '" y2="' + y + '"/>';
+      svg += '<text class="axis" x="' + (padL - 6) + '" y="' + (y + 3) + '" text-anchor="end">' + fmt.format(Math.round(max * f)) + '</text>';
+    });
+    var every = Math.ceil(ps.length / 12);
+    ps.forEach(function (b, i) {
+      var h = (H - padB - padT) * vals[i] / max;
+      var x = padL + i * bw + bw * .15, w = bw * .7;
+      var isLast = period === "day" && b.key === V.last;
+      svg += '<rect class="bar' + (isLast ? ' today' : '') + '" x="' + x.toFixed(1) + '" y="' + (H - padB - h).toFixed(1) +
+             '" width="' + w.toFixed(1) + '" height="' + Math.max(h, 0).toFixed(1) + '"><title>' + b.label + ': ' + fmt.format(vals[i]) + '</title></rect>';
+      if (i % every === 0) svg += '<text class="axis" x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + b.label + '</text>';
+    });
+    box.innerHTML = svg + '</svg>';
+  }
+
+  function periodHeader(table, firstLabel) {
+    var thead = el("thead"), tr = el("tr");
+    var th0 = el("th", "name", firstLabel); th0.scope = "col"; tr.appendChild(th0);
+    var tt = el("th", "total", "Campaign total"); tt.scope = "col"; tr.appendChild(tt);
+    // newest period first, so the latest numbers sit next to the totals
+    V.periods[period].slice().reverse().forEach(function (b) {
+      var th = el("th", null, b.label); th.scope = "col"; th.title = b.sub; tr.appendChild(th);
+    });
+    thead.appendChild(tr); table.appendChild(thead);
+  }
+  function numCell(n, cls) { var td = el("td", (cls || "") + (n ? "" : " zero"), fmt.format(n)); return td; }
+
+  function renderTables() {
+    var ps = V.periods[period].slice().reverse();
+    var sub = document.getElementById("periodSub");
+    sub.textContent = V.last
+      ? (period === "day" ? "Each campaign day so far" : period === "week" ? "Campaign weeks run Monday–Sunday from " + short(V.start)
+         : "Calendar months of the campaign") + " · newest first · scroll sideways for earlier periods"
+      : "Periods appear here once the campaign starts on " + short(V.start) + ".";
+
+    var rt = document.getElementById("regionTable"); rt.textContent = "";
+    periodHeader(rt, "Region");
+    var tb = el("tbody");
+    REGIONS.concat(OUTSIDE).forEach(function (rg) {
+      var rws = V.rows.filter(function (r) { return r.region === rg; });
+      var tr = el("tr");
+      var th = el("td", "name", rg); tr.appendChild(th);
+      tr.appendChild(numCell(V.regionSum(rg, "total"), "total"));
+      ps.forEach(function (b) { tr.appendChild(numCell(sumPeriod(rws, period, b.key))); });
+      tb.appendChild(tr);
+    });
+    var sumTr = el("tr", "sum");
+    sumTr.appendChild(el("td", "name", "All"));
+    sumTr.appendChild(numCell(V.rows.reduce(function (a, r) { return a + r.total; }, 0), "total"));
+    ps.forEach(function (b) { sumTr.appendChild(numCell(sumPeriod(V.rows, period, b.key))); });
+    tb.appendChild(sumTr);
+    rt.appendChild(tb);
+
+    var ct = document.getElementById("cityTable"); ct.textContent = "";
+    periodHeader(ct, "City center");
+    var cb = el("tbody");
+    REGIONS.concat(OUTSIDE).forEach(function (rg) {
+      var rws = V.rows.filter(function (r) { return r.region === rg; });
+      if (OUTSIDE.indexOf(rg) !== -1) {           // single-row groups: one line each
+        var tr0 = el("tr");
+        tr0.appendChild(el("td", "name", rg));
+        tr0.appendChild(numCell(V.regionSum(rg, "total"), "total"));
+        ps.forEach(function (b) { tr0.appendChild(numCell(sumPeriod(rws, period, b.key))); });
+        cb.appendChild(tr0);
+        return;
+      }
+      var g = el("tr", "group");
+      var gn = el("td", "name", rg); g.appendChild(gn);
+      var gt = el("td", "total", fmt.format(V.regionSum(rg, "total"))); g.appendChild(gt);
+      ps.forEach(function (b) { g.appendChild(el("td", null, fmt.format(sumPeriod(rws, period, b.key)))); });
+      cb.appendChild(g);
+      rws.slice().sort(function (a, b2) {
+        if (a.isCenter !== b2.isCenter) return a.isCenter ? -1 : 1;     // "Other" last
+        return b2.total - a.total || a.city.localeCompare(b2.city);
+      }).forEach(function (r) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "name", r.isCenter ? r.city : "Other " + rg));
+        tr.appendChild(numCell(r.total, "total"));
+        ps.forEach(function (b) { tr.appendChild(numCell((V.cityByPeriod[period][r.key] || {})[b.key] || 0)); });
+        cb.appendChild(tr);
+      });
+    });
+    ct.appendChild(cb);
+  }
+
+  function render() {
+    renderHero(); renderBoard(); renderChart(); renderTables();
+    postHeight();
+  }
+
+  // When shown inside the dashboard, tell it how tall the page is.
+  function postHeight() {
+    if (!embedded) return;
+    try { window.parent.postMessage({ ieHolidayHeight: document.documentElement.scrollHeight }, window.location.origin); } catch (e) {}
+  }
+  window.addEventListener("resize", postHeight);
+
+  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (btn) {
+    btn.addEventListener("click", function () {
+      period = btn.dataset.period;
+      Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (b) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      if (V) { renderChart(); renderTables(); postHeight(); }
+    });
+  });
+
+  fetch(DATA_URL, { cache: "no-store" })
+    .then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || ("HTTP " + r.status)); });
+      return r.json();
+    })
+    .then(function (report) { R = report; V = compute(report); render(); })
+    .catch(function (e) {
+      var main = document.getElementById("main");
+      main.textContent = "";
+      main.appendChild(el("div", "error", "The campaign figures could not be loaded: " + e.message));
+      document.getElementById("updated").textContent = "";
+      postHeight();
+    });
+
+  window.__ieHoliday = { compute: compute, get V() { return V; }, setPeriod: function (p) { period = p; } };
+})();
+</script>
+</body>
+</html>

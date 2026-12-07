@@ -9,6 +9,12 @@
 //   DASHBOARD_USER       login name shown in the browser prompt
 //   DASHBOARD_PASSWORD   a long random password, shared only with the team
 // If DASHBOARD_PASSWORD is not set the site refuses every request (fails closed).
+//
+// Optional public reports (no login):
+//   DASHBOARD_PUBLIC_REPORTS   comma-separated report slugs to serve WITHOUT the password,
+//                              e.g. "ie-2026-holiday". Only slugs in PUBLIC_ALLOWED below can be
+//                              made public — every other page and report stays protected even if
+//                              listed. Unset (the default) = everything requires the password.
 import type { Config, Context } from "@netlify/edge-functions";
 
 function safeEqual(a: string, b: string): boolean {
@@ -20,7 +26,21 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+// Reports that MAY be made public, with the exact paths that serve them (page + data).
+// A report belongs here only if it carries nothing beyond aggregate counts.
+const PUBLIC_ALLOWED: Record<string, string[]> = {
+  "ie-2026-holiday": ["/ie-2026-holiday", "/ie-2026-holiday/", "/ie-2026-holiday/index.html",
+                      "/api/reports/ie-2026-holiday"],
+};
+
+function isPublic(pathname: string): boolean {
+  const listed = (Netlify.env.get("DASHBOARD_PUBLIC_REPORTS") ?? "")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  return listed.some((slug) => (PUBLIC_ALLOWED[slug] ?? []).includes(pathname));
+}
+
 export default async (request: Request, context: Context) => {
+  if (isPublic(new URL(request.url).pathname)) return context.next();
   const user = Netlify.env.get("DASHBOARD_USER") ?? "isha";
   const password = Netlify.env.get("DASHBOARD_PASSWORD");
   if (!password) {

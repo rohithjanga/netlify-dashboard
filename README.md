@@ -38,6 +38,7 @@ Every report is `s3://<bucket>/dashboards/registrations/<name>.json`, uploaded b
 | MSR analytics | `dash-msr` | `dash_msr.yml` |
 | Margazhi (Other group) | `dash-margazhi` | `dash_margazhi.yml` |
 | Website - IE, Website - IEO | — | none yet: Google Analytics is not in the warehouse; the tabs show "coming soon" |
+| IE 2026 holiday (IE group; also `/ie-2026-holiday/`) | `ie-2026-holiday` | `ie_2026_holiday.yml` |
 
 Until a report is uploaded, its tab shows "… could not be loaded — has not been published
 to S3 yet" instead of numbers.
@@ -169,3 +170,47 @@ npx netlify dev             # http://localhost:8888, real S3 via your .env
 - Netlify's built-in password protection is a paid feature; the edge function gives the
   same result on the free plan. If the team later wants per-person logins, Netlify's
   options or an identity provider can replace it without touching the function.
+
+## IE 2026 holiday page
+
+`public/ie-2026-holiday/index.html` — the holiday campaign (Dec 14, 2026 – Jan 15, 2027)
+in the style of ieo-leaderboard.vercel.app: overall total and region totals, three region
+columns (West / Midwest / East) ranking city centres by campaign total with each city's
+new registrations on the latest day, a "not in a region" row (Latin America, Outside North
+America, Unassigned), and a Day / Week / Month switch with a daily chart and two tables
+(regions × periods, city centres × periods).
+
+- Data: `/api/reports/ie-2026-holiday` (report `ie_2026_holiday`). City centres, tiers and
+  regions come from `data-analysis-scripts/Campaigns/IEO-2026/City_Tier_New_2026.csv`;
+  sub-centres roll up to their main centre; centres not on the list go to their region's
+  "Other". If the CSV changes, run `Campaigns/IEO-2026/city_values.py` and paste its output
+  into the report (see the script).
+- In the dashboard it appears under **IE → IE 2026 holiday** (shown in a frame, with an
+  "Open full page" link). The page is NOT copied by `sync_page.py`; edit it here.
+- Before Dec 14 it says "Starts in N days" with every city at 0; after Jan 15, "Campaign ended".
+
+### Access without login
+
+Off by default. To make ONLY this page and its data public:
+
+1. Netlify → Site configuration → Environment variables → add
+   `DASHBOARD_PUBLIC_REPORTS` = `ie-2026-holiday` (scope: Edge functions).
+2. Trigger a deploy.
+
+Then `https://<site>.netlify.app/ie-2026-holiday/` opens without a password; the dashboard
+and every other report still require it (the edge function only allows reports listed in
+its `PUBLIC_ALLOWED` table, so listing another name does nothing). The page shows only
+aggregate registration counts by city centre, region and day — no names or other personal
+data. Remove the variable (and redeploy) to put it back behind the password.
+
+## Daily refresh
+
+`data-analysis-scripts/crontab` has a line (05:30 UTC, after the 04:00 dbt build) that
+publishes every report in `knowledge/warehouse/exports/dataAnalyticsAutomation/` to
+`s3://<bucket>/dashboards/registrations/` with
+`python3 -m tools.export --manifest-dir … --s3 --s3-prefix dashboards/registrations`.
+It takes effect once that repo is deployed on ishadp (pull, `docker compose build`,
+`docker compose up -d --force-recreate scheduler`). Until then, run
+`FullAutomation/publish_dashboard_reports.sh --upload` by hand. A failed or stale dbt run
+publishes nothing, so the site keeps the previous day's numbers.
+
