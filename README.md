@@ -175,10 +175,16 @@ npx netlify dev             # http://localhost:8888, real S3 via your .env
 
 `public/ie-2026-holiday/index.html` — the holiday campaign (Dec 14, 2026 – Jan 15, 2027)
 in the style of ieo-leaderboard.vercel.app: overall total and region totals, three region
-columns (West / Midwest / East) ranking city centres by campaign total with each city's
-new registrations on the latest day, a "not in a region" row (Latin America, Outside North
+columns (West / Midwest / East) ranking city centres by total with each city's new
+registrations on the latest day, a "not in a region" row (Latin America, Outside North
 America, Unassigned), and a Day / Week / Month switch with a daily chart and two tables
 (regions × periods, city centres × periods).
+
+- **Date filter.** From / To dates (plus Campaign, Last 30 days, All) recompute everything
+  for any period from `campaign.dataStart` (today − 18 months, rolling) to today. It
+  defaults to the campaign; a non-default range is kept in the URL (`?from=…&to=…`) so a
+  filtered view can be shared. `daily` carries only days with registrations, so a missing
+  (day, city) is 0.
 
 - Data: `/api/reports/ie-2026-holiday` (report `ie_2026_holiday`). City centres, tiers and
   regions come from `data-analysis-scripts/Campaigns/IEO-2026/City_Tier_New_2026.csv`;
@@ -187,7 +193,8 @@ America, Unassigned), and a Day / Week / Month switch with a daily chart and two
   into the report (see the script).
 - In the dashboard it appears under **IE → IE 2026 holiday** (shown in a frame, with an
   "Open full page" link). The page is NOT copied by `sync_page.py`; edit it here.
-- Before Dec 14 it says "Starts in N days" with every city at 0; after Jan 15, "Campaign ended".
+- With the campaign dates selected: before Dec 14 it says "Campaign starts in N days" with
+  every city at 0; after Jan 15, "Campaign ended".
 
 ### Access without login
 

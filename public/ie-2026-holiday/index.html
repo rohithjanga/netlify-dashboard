@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IE 2026 Holiday</title>
-<meta name="description" content="Inner Engineering Online registrations by city centre and region during the 2026 holiday campaign.">
+<meta name="description" content="Inner Engineering Online registrations by city centre and region — the 2026 holiday campaign, or any dates in the last 18 months.">
 <!--
   IE 2026 holiday campaign page. Styled after ieo-leaderboard.vercel.app.
   Data: /api/reports/ie-2026-holiday — the warehouse report `ie_2026_holiday`
@@ -51,6 +51,15 @@
           font-size: .88rem; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255, 147, 45, .22); }
   .pill .lbl { color: var(--text-main); font-weight: 600; }
   .updated { margin: .7rem 0 0; color: var(--text-muted); font-size: .84rem; }
+
+  /* date filter */
+  .filter { margin: 1rem auto 0; display: flex; justify-content: center; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .filter label { display: inline-flex; align-items: center; gap: .4rem; color: var(--text-muted); font-size: .88rem; font-weight: 700; }
+  .filter input[type="date"] { font: inherit; font-size: .9rem; color: var(--text-main); background: rgba(8, 11, 47, .6);
+                               border: 1px solid var(--card-border); border-radius: 10px; padding: .32rem .55rem; color-scheme: dark; }
+  .filter input[type="date"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .filter .seg button { font-size: .82rem; padding: .32rem .8rem; }
+  .filter-note { margin: .45rem 0 0; color: var(--text-muted); font-size: .8rem; }
 
   /* leaderboard columns */
   .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -123,6 +132,16 @@
     <h1 class="hero-title condensed">IE 2026 Holiday</h1>
     <p class="hero-meta" id="dates">City center leaderboard · loading…</p>
     <span class="status" id="status" hidden></span>
+    <form class="filter" id="filter" aria-label="Date range">
+      <label>From <input type="date" id="fromDate" required></label>
+      <label>To <input type="date" id="toDate" required></label>
+      <div class="seg" role="group" aria-label="Quick ranges">
+        <button type="button" data-range="campaign" aria-pressed="true">Campaign</button>
+        <button type="button" data-range="30" aria-pressed="false">Last 30 days</button>
+        <button type="button" data-range="all" aria-pressed="false">All</button>
+      </div>
+    </form>
+    <p class="filter-note" id="filterNote"></p>
     <p class="overall" id="overall">Overall Total: <span class="num">--</span></p>
     <div class="pills" id="pills"></div>
     <p class="updated" id="updated">Loading last updated time…</p>
@@ -139,7 +158,7 @@
           <h2 class="condensed" id="periodTitle">New registrations by period</h2>
           <p class="section-sub" id="periodSub"></p>
         </div>
-        <div class="seg" role="group" aria-label="Period">
+        <div class="seg" role="group" aria-label="Period" id="periodSeg">
           <button type="button" data-period="day" aria-pressed="true">Day</button>
           <button type="button" data-period="week" aria-pressed="false">Week</button>
           <button type="button" data-period="month" aria-pressed="false">Month</button>
@@ -173,7 +192,8 @@
   if (embedded) document.body.classList.add("embedded");
   var period = "day";
   var R = null;            // the report, as published
-  var V = null;            // figures computed from it
+  var V = null;            // figures computed from it, for the chosen dates
+  var range = null;        // { from, to } — the date filter (ISO days, US Central)
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -189,20 +209,55 @@
   function long(s) { return d(s).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }); }
   function monthLabel(s) { return d(s).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }); }
 
-  // ---- figures from the report's own tables ----
-  function compute(report) {
+  // ---- the date filter ----
+  // Data covers campaign.dataStart .. campaign.today (rolling 18 months); the filter may
+  // also reach forward to the campaign end so the default range is always valid (days
+  // that have not happened yet show 0). Older reports without dataStart fall back to
+  // the campaign start.
+  function bounds(report) {
     var c = report.campaign[0];
-    var start = c.campaignStart, end = c.campaignEnd, today = c.today;
+    var min = c.dataStart || c.campaignStart;
+    var max = c.today > c.campaignEnd ? c.today : c.campaignEnd;
+    return { min: min, max: max };
+  }
+  function clampRange(report, from, to) {
+    var b = bounds(report), c = report.campaign[0];
+    var ok = /^\d{4}-\d{2}-\d{2}$/;
+    if (!ok.test(from || "")) from = c.campaignStart;
+    if (!ok.test(to || "")) to = c.campaignEnd;
+    if (from > to) { var t = from; from = to; to = t; }
+    if (from < b.min) from = b.min;
+    if (to > b.max) to = b.max;
+    if (from > b.max) from = b.max;
+    if (to < b.min) to = b.min;
+    return { from: from, to: to };
+  }
+  function quickRange(report, kind) {
+    var c = report.campaign[0], b = bounds(report);
+    if (kind === "30") return { from: addDays(c.today, -29), to: c.today };
+    if (kind === "all") return { from: b.min, to: c.today };
+    return { from: c.campaignStart, to: c.campaignEnd };
+  }
+
+  // ---- figures from the report's own tables, for the chosen dates ----
+  // `daily` carries only days with registrations: a (day, city) not in it is 0.
+  function compute(report, from, to) {
+    var c = report.campaign[0];
+    var start = from || c.campaignStart, end = to || c.campaignEnd, today = c.today;
+    var isCampaign = start === c.campaignStart && end === c.campaignEnd;
     var last = today < start ? null : (today > end ? end : today);   // last day that has happened
     var days = [];
     if (last) for (var x = start; x <= last; x = addDays(x, 1)) days.push(x);
 
-    // Campaign weeks run Monday–Sunday from the start (Dec 14 is a Monday); months are calendar months.
+    // Weeks run Monday–Sunday (the campaign starts on a Monday, Dec 14), clipped to the
+    // chosen dates and numbered from the first; months are calendar months, clipped too.
+    function mondayOf(day) { return addDays(day, -((d(day).getUTCDay() + 6) % 7)); }
+    var firstMonday = mondayOf(start);
     function weekOf(day) {
-      var i = Math.floor(daysBetween(start, day) / 7);
-      var ws = addDays(start, 7 * i), we = addDays(ws, 6);
-      if (we > end) we = end;
-      return { key: ws, label: "Week " + (i + 1), sub: short(ws) + " – " + short(we) };
+      var ws = mondayOf(day), we = addDays(ws, 6);
+      var from2 = ws < start ? start : ws, to2 = we > end ? end : we;
+      var i = Math.round(daysBetween(firstMonday, ws) / 7);
+      return { key: ws, label: "Week " + (i + 1), sub: short(from2) + " – " + short(to2) };
     }
     function monthOf(day) {
       var ms = day.slice(0, 7) + "-01";
@@ -243,7 +298,8 @@
       return rows.filter(function (r) { return r.region === region; }).reduce(function (a, r) { return a + r[field]; }, 0);
     }
     return { c: c, start: start, end: end, today: today, last: last, days: days, periods: periods,
-             rows: rows, cityByPeriod: cityByPeriod, regionSum: regionSum };
+             rows: rows, cityByPeriod: cityByPeriod, regionSum: regionSum, isCampaign: isCampaign,
+             totalLabel: isCampaign ? "Campaign total" : "Period total" };
   }
 
   function sumPeriod(rows, p, key) {
@@ -257,13 +313,17 @@
       "City center leaderboard · " + long(V.start) + " – " + long(V.end);
     var status = document.getElementById("status");
     status.hidden = false;
+    var nDays = daysBetween(V.start, V.end) + 1;
+    var what = V.isCampaign ? "Campaign" : "Period";
     if (!V.last) {
       var n = daysBetween(V.today, V.start);
-      status.textContent = "Starts in " + n + " day" + (n === 1 ? "" : "s") + " · " + short(V.start);
+      status.textContent = what + " starts in " + n + " day" + (n === 1 ? "" : "s") + " · " + short(V.start);
     } else if (V.today > V.end) {
-      status.textContent = "Campaign ended " + short(V.end) + " · " + c.daysTotal + " days";
+      status.textContent = V.isCampaign
+        ? "Campaign ended " + short(V.end) + " · " + c.daysTotal + " days"
+        : nDays + " day" + (nDays === 1 ? "" : "s") + " · " + short(V.start) + " – " + short(V.end);
     } else {
-      status.textContent = "Day " + (daysBetween(V.start, V.last) + 1) + " of " + c.daysTotal;
+      status.textContent = (V.isCampaign ? "" : "Period · ") + "Day " + (daysBetween(V.start, V.last) + 1) + " of " + nDays;
     }
     var total = V.rows.reduce(function (a, r) { return a + r.total; }, 0);
     var latest = V.rows.reduce(function (a, r) { return a + r.latest; }, 0);
@@ -310,8 +370,10 @@
       board.appendChild(col);
     });
     document.getElementById("boardNote").textContent = V.last
-      ? "Ranked by campaign total. Green figures are new registrations on " + short(V.last) + "."
-      : "The campaign has not started yet; every city starts at 0 on " + short(V.start) + ".";
+      ? "Ranked by " + (V.isCampaign ? "campaign total" : "total for " + short(V.start) + " – " + short(V.end)) +
+        ". Green figures are new registrations on " + short(V.last) + "."
+      : (V.isCampaign ? "The campaign has not started yet" : "This period has not started yet") +
+        "; every city starts at 0 on " + short(V.start) + ".";
     var outside = document.getElementById("outside");
     outside.textContent = "";
     outside.appendChild(el("span", null, "Not in a region:"));
@@ -364,7 +426,7 @@
   function periodHeader(table, firstLabel) {
     var thead = el("thead"), tr = el("tr");
     var th0 = el("th", "name", firstLabel); th0.scope = "col"; tr.appendChild(th0);
-    var tt = el("th", "total", "Campaign total"); tt.scope = "col"; tr.appendChild(tt);
+    var tt = el("th", "total", V.totalLabel); tt.scope = "col"; tr.appendChild(tt);
     // newest period first, so the latest numbers sit next to the totals
     V.periods[period].slice().reverse().forEach(function (b) {
       var th = el("th", null, b.label); th.scope = "col"; th.title = b.sub; tr.appendChild(th);
@@ -376,10 +438,11 @@
   function renderTables() {
     var ps = V.periods[period].slice().reverse();
     var sub = document.getElementById("periodSub");
+    var span = V.isCampaign ? "the campaign" : "the chosen dates";
     sub.textContent = V.last
-      ? (period === "day" ? "Each campaign day so far" : period === "week" ? "Campaign weeks run Monday–Sunday from " + short(V.start)
-         : "Calendar months of the campaign") + " · newest first · scroll sideways for earlier periods"
-      : "Periods appear here once the campaign starts on " + short(V.start) + ".";
+      ? (period === "day" ? "Each day of " + span + " so far" : period === "week" ? "Weeks run Monday–Sunday, from " + short(V.start)
+         : "Calendar months of " + span) + " · newest first · scroll sideways for earlier periods"
+      : "Periods appear here once " + span + " start" + (V.isCampaign ? "s" : "") + " on " + short(V.start) + ".";
 
     var rt = document.getElementById("regionTable"); rt.textContent = "";
     periodHeader(rt, "Region");
@@ -443,31 +506,68 @@
   }
   window.addEventListener("resize", postHeight);
 
-  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (btn) {
+  Array.prototype.forEach.call(document.querySelectorAll("#periodSeg button"), function (btn) {
     btn.addEventListener("click", function () {
       period = btn.dataset.period;
-      Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (b) {
+      Array.prototype.forEach.call(document.querySelectorAll("#periodSeg button"), function (b) {
         b.setAttribute("aria-pressed", b === btn ? "true" : "false");
       });
       if (V) { renderChart(); renderTables(); postHeight(); }
     });
   });
 
+  // ---- date filter wiring ----
+  var fromInput = document.getElementById("fromDate"), toInput = document.getElementById("toDate");
+  function applyRange(from, to) {
+    range = clampRange(R, from, to);
+    fromInput.value = range.from; toInput.value = range.to;
+    Array.prototype.forEach.call(document.querySelectorAll("#filter button"), function (b) {
+      var q = quickRange(R, b.dataset.range);
+      b.setAttribute("aria-pressed", q.from === range.from && q.to === range.to ? "true" : "false");
+    });
+    try {                                   // keep the chosen dates in the address, for sharing
+      var u = new URL(window.location.href), c = R.campaign[0];
+      if (range.from === c.campaignStart && range.to === c.campaignEnd) { u.searchParams.delete("from"); u.searchParams.delete("to"); }
+      else { u.searchParams.set("from", range.from); u.searchParams.set("to", range.to); }
+      window.history.replaceState(null, "", u);
+    } catch (e) {}
+    V = compute(R, range.from, range.to);
+    render();
+  }
+  function setupFilter() {
+    var b = bounds(R), c = R.campaign[0];
+    fromInput.min = toInput.min = b.min;
+    fromInput.max = toInput.max = b.max;
+    document.getElementById("filterNote").textContent =
+      "Pick any dates from " + short(b.min) + ", " + b.min.slice(0, 4) + " to " + short(c.today) + ", " + c.today.slice(0, 4) +
+      " (US Central). Defaults to the campaign, " + short(c.campaignStart) + " – " + short(c.campaignEnd) + ".";
+    fromInput.addEventListener("change", function () { if (fromInput.value) applyRange(fromInput.value, toInput.value); });
+    toInput.addEventListener("change", function () { if (toInput.value) applyRange(fromInput.value, toInput.value); });
+    document.getElementById("filter").addEventListener("submit", function (e) { e.preventDefault(); });
+    Array.prototype.forEach.call(document.querySelectorAll("#filter button"), function (btn) {
+      btn.addEventListener("click", function () { var q = quickRange(R, btn.dataset.range); applyRange(q.from, q.to); });
+    });
+    var qs = new URLSearchParams(window.location.search);
+    applyRange(qs.get("from"), qs.get("to"));
+  }
+
   fetch(DATA_URL, { cache: "no-store" })
     .then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || ("HTTP " + r.status)); });
       return r.json();
     })
-    .then(function (report) { R = report; V = compute(report); render(); })
+    .then(function (report) { R = report; setupFilter(); })
     .catch(function (e) {
       var main = document.getElementById("main");
       main.textContent = "";
       main.appendChild(el("div", "error", "The campaign figures could not be loaded: " + e.message));
       document.getElementById("updated").textContent = "";
+      document.getElementById("filter").hidden = true;
       postHeight();
     });
 
-  window.__ieHoliday = { compute: compute, get V() { return V; }, setPeriod: function (p) { period = p; } };
+  window.__ieHoliday = { compute: compute, clampRange: clampRange, get V() { return V; },
+                         setPeriod: function (p) { period = p; }, setRange: function (f, t) { applyRange(f, t); } };
 })();
 </script>
 </body>
