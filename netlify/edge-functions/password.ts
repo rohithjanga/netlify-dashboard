@@ -31,6 +31,10 @@ function safeEqual(a: string, b: string): boolean {
 const PUBLIC_ALLOWED: Record<string, string[]> = {
   "ie-2026-holiday": ["/ie-2026-holiday", "/ie-2026-holiday/", "/ie-2026-holiday/index.html",
                       "/api/reports/ie-2026-holiday"],
+  // The holiday page's website-traffic section (Google Analytics aggregates: visitors per
+  // page, sources with 5+ visitors). Its own slug so it is made public only on purpose;
+  // list it too when the page is public, or that section asks visitors for the password.
+  "ie-2026-holiday-web": ["/api/reports/ie-2026-holiday-web"],
 };
 
 function isPublic(pathname: string): boolean {

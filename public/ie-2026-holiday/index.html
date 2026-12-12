@@ -112,13 +112,38 @@
   tr.sum td { font-weight: 800; color: var(--score); border-top: 2px solid var(--line); }
   td.zero { color: rgba(255, 255, 255, .3); }
   .note { margin: .8rem 0 0; color: var(--text-muted); font-size: .82rem; line-height: 1.45; }
+  /* website traffic (Google Analytics) */
+  .web-controls { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+  .web-controls .seg { flex-wrap: wrap; max-width: 100%; border-radius: 18px; }
+  .web-controls .seg button { font-size: .82rem; padding: .32rem .8rem; }
+  .more { margin: .5rem 0 0; appearance: none; border: 1px solid var(--card-border); background: rgba(0, 0, 0, .2); color: var(--text-main);
+          font: inherit; font-size: .84rem; font-weight: 700; padding: .35rem .9rem; border-radius: 999px; cursor: pointer; }
+  .more:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .funnel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: .4rem 0 .2rem; }
+  .step { border: 1px solid var(--line); border-radius: 14px; padding: .75rem .85rem; background: rgba(0, 0, 0, .18); }
+  .step .lbl { margin: 0; color: var(--text-muted); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .step .val { margin: .25rem 0 0; font-size: 1.6rem; font-weight: 800; color: var(--score); font-variant-numeric: tabular-nums; }
+  .step .pct { margin: .2rem 0 0; font-size: .82rem; color: var(--text-main); }
+  .step .sub { margin: .15rem 0 0; font-size: .78rem; color: var(--text-muted); }
+  .step.untracked .val { font-size: 1rem; color: var(--text-muted); font-weight: 700; }
+  .funnel-note { margin: .6rem 0 0; color: var(--text-main); font-size: .86rem; line-height: 1.5; }
+  .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+  .mini h4 { margin: 0 0 .2rem; font-size: .8rem; color: var(--text-muted); font-weight: 700; letter-spacing: .04em; }
+  .mini h4 .num { color: var(--score); margin-left: .35rem; font-variant-numeric: tabular-nums; }
+  .mini svg { width: 100%; height: 110px; display: block; }
+  .mini .bar { fill: var(--accent); }
+  .mini .axis { fill: var(--text-muted); font-size: 10px; }
+  .mini .gl { stroke: var(--line); stroke-width: 1; }
+  td.na { color: rgba(255, 255, 255, .3); }
+  td.left, th.left { text-align: left; }
+
   .error { margin: 2rem auto; max-width: 640px; text-align: center; padding: 1.2rem; border-radius: 14px;
            border: 1px solid rgba(255, 147, 45, .45); background: rgba(8, 11, 47, .6); }
   footer { margin-top: 2rem; text-align: center; color: var(--text-muted); font-size: .8rem; }
 
-  @media (max-width: 980px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 980px) { .board, .funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) {
-    .board { grid-template-columns: 1fr; }
+    .board, .minis { grid-template-columns: 1fr; }
     .page { width: calc(100vw - 2rem); padding-top: 1.5rem; }
     th.name, td.name { min-width: 8.5rem; }
   }
@@ -177,8 +202,35 @@
         Outside North America and Unassigned are shown separately and included in the overall total.
       </p>
     </section>
+
+    <section class="section" aria-labelledby="webTitle" id="web">
+      <div class="section-head">
+        <div>
+          <h2 class="condensed" id="webTitle">Website traffic</h2>
+          <p class="section-sub" id="webSub">isha.sadhguru.org · loading…</p>
+        </div>
+        <div class="web-controls">
+          <div class="seg" role="group" aria-label="Country" id="webCountry">
+            <button type="button" data-country="US" aria-pressed="true">US</button>
+            <button type="button" data-country="CA" aria-pressed="false">Canada</button>
+          </div>
+          <div class="seg" role="group" aria-label="Website period" id="webPeriod"></div>
+        </div>
+      </div>
+      <div id="webBody">
+        <h3>Visitors at each step</h3>
+        <div class="funnel" id="webFunnel"></div>
+        <p class="funnel-note" id="webFunnelNote"></p>
+        <h3>Where visitors came from</h3>
+        <div class="table-wrap"><table id="webSources"></table></div>
+        <button type="button" class="more" id="webMore" hidden></button>
+        <h3 id="webTrendTitle">Page views</h3>
+        <div class="minis" id="webTrend"></div>
+        <p class="note" id="webNote"></p>
+      </div>
+    </section>
   </main>
-  <footer id="footer">Source: Isha data warehouse · refreshed daily</footer>
+  <footer id="footer">Sources: Isha data warehouse (registrations) · Google Analytics (website traffic) · refreshed daily</footer>
 </div>
 
 <script>
@@ -494,8 +546,234 @@
     ct.appendChild(cb);
   }
 
+  // ---- website traffic (Google Analytics) ----
+  // A second report, /api/reports/ie-2026-holiday-web (data-analysis-scripts/tools/ga/
+  // ie_holiday_web.py). Loaded on its own: if it is missing, only this section says so.
+  // Users are unique within a fixed period and are never summed here; only page views
+  // (in `daily`) follow the date filter.
+  var WEB_URL = "/api/reports/ie-2026-holiday-web";
+  var W = null, webError = null, webCountry = "US", webPeriodKey = null, webAllSources = false;
+  var SOURCES_SHOWN = 12;
+  var STEP_LABEL = { ie_page: "IE page", enroll_section: "Enroll section", register: "Register page", thankyou: "Thank-you page" };
+  var STEP_ORDER = ["ie_page", "enroll_section", "register", "thankyou"];
+  var PAGE_STEPS = ["ie_page", "register", "thankyou"];
+  function pct(a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "–"; }
+  function webPeriod() {
+    return W.periods.filter(function (p) { return p.key === webPeriodKey; })[0] || W.periods[0];
+  }
+  function bucketKey(day) {
+    if (period === "week") return addDays(day, -((d(day).getUTCDay() + 6) % 7));
+    if (period === "month") return day.slice(0, 7) + "-01";
+    return day;
+  }
+
+  function setupWeb() {
+    var seg = document.getElementById("webPeriod");
+    seg.textContent = "";
+    var keys = W.periods.map(function (p) { return p.key; });
+    webPeriodKey = keys.indexOf("campaign_to_date") !== -1 ? "campaign_to_date" : "last_7_days";
+    W.periods.forEach(function (p) {
+      var b = el("button", null, p.label);
+      b.type = "button";
+      b.title = short(p.start) + (p.start === p.end ? "" : " – " + short(p.end)) + ", " + p.end.slice(0, 4) + " (India time)";
+      b.setAttribute("aria-pressed", p.key === webPeriodKey ? "true" : "false");
+      b.addEventListener("click", function () {
+        webPeriodKey = p.key;
+        Array.prototype.forEach.call(seg.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        renderWeb(); postHeight();
+      });
+      seg.appendChild(b);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#webCountry button"), function (btn) {
+      btn.addEventListener("click", function () {
+        webCountry = btn.dataset.country;
+        Array.prototype.forEach.call(document.querySelectorAll("#webCountry button"), function (x) { x.setAttribute("aria-pressed", x === btn ? "true" : "false"); });
+        renderWeb(); postHeight();
+      });
+    });
+  }
+
+  function renderWeb() {
+    var sub = document.getElementById("webSub");
+    if (!sub) return;                       // the main report failed and replaced the page body
+    if (webError) {
+      document.getElementById("webBody").textContent = "";
+      document.getElementById("webBody").appendChild(el("p", "note", "Website traffic could not be loaded: " + webError));
+      document.getElementById("webCountry").hidden = document.getElementById("webPeriod").hidden = true;
+      sub.textContent = "isha.sadhguru.org · Google Analytics";
+      return;
+    }
+    if (!W) return;
+    var p = webPeriod(), pv = W.provenance;
+    sub.textContent = "isha.sadhguru.org · Google Analytics · " + p.label + ": " + short(p.start) +
+      (p.start === p.end ? "" : " – " + short(p.end)) + ", " + p.end.slice(0, 4) +
+      (pv.generatedAt ? " · updated " + new Date(pv.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" }) : "");
+    renderWebFunnel(p);
+    renderWebSources(p);
+    renderWebTrend();
+    document.getElementById("webNote").textContent =
+      "Visitors are unique people within the chosen period, so they cannot be added across days, pages or sources. " +
+      "Period dates are India-time days (the Google Analytics property's setting), so each edge falls 10½–11½ hours " +
+      "earlier than US Central; page views use US Central days and follow the date filter above. Sources with fewer than " +
+      (pv.sourceFloorUsers || 5) + " visitors are not listed. Google Analytics only sees visitors who allow its cookies, " +
+      "so its thank-you counts run a little below the warehouse's registrations.";
+  }
+
+  function renderWebFunnel(p) {
+    var box = document.getElementById("webFunnel");
+    box.textContent = "";
+    var byStep = {};
+    p.steps.forEach(function (s) { if (s.country === webCountry) byStep[s.step] = s; });
+    var prev = null;
+    STEP_ORDER.forEach(function (key) {
+      var s = byStep[key] || { tracked: false };
+      var card = el("div", "step" + (s.tracked ? "" : " untracked"));
+      card.appendChild(el("p", "lbl", STEP_LABEL[key]));
+      if (!s.tracked) {
+        card.appendChild(el("p", "val", "Not tracked yet"));
+        card.appendChild(el("p", "sub", "Google Analytics does not record the #ieo-enroll-section block yet; it fills in once the website sends the enroll-section events."));
+        box.appendChild(card);
+        return;
+      }
+      card.appendChild(el("p", "val", (s.estimated ? "≈ " : "") + fmt.format(s.users || 0)));
+      if (prev) card.appendChild(el("p", "pct", pct(s.users, prev.users) + " of " + STEP_LABEL[prev.step] + " visitors"));
+      if (key === "thankyou" && s.purchaseUsers !== null) card.appendChild(el("p", "sub", fmt.format(s.purchaseUsers) + " completed a purchase"));
+      else if (key === "enroll_section" && s.clickUsers) card.appendChild(el("p", "sub", fmt.format(s.clickUsers) + " clicked Enroll"));
+      else if (s.sessions !== null && s.sessions !== undefined) card.appendChild(el("p", "sub", fmt.format(s.sessions) + " visits"));
+      box.appendChild(card);
+      prev = s;
+    });
+
+    var f = {};
+    p.funnels.forEach(function (x) { if (x.country === webCountry) f[x.funnel] = x.users; });
+    var note = document.getElementById("webFunnelNote");
+    var a = f.from_ie_page, b = f.from_register;
+    if (!a || !b) {
+      note.textContent = "Step-by-step paths are not available for this period (Google Analytics keeps them for 14 months).";
+      return;
+    }
+    var ty = (byStep.thankyou || {}).users || 0;
+    note.textContent =
+      "Following each visitor in order: of " + fmt.format(a[0]) + " IE-page visitors, " + fmt.format(a[1]) +
+      " then opened the register page (" + pct(a[1], a[0]) + ") and " + fmt.format(a[2]) + " reached thank-you. " +
+      "Of " + fmt.format(b[0]) + " register-page visitors (by any route), " + fmt.format(b[1]) + " then reached thank-you (" + pct(b[1], b[0]) + ")." +
+      (ty > b[1] * 1.2 ? " The other " + fmt.format(ty - b[1]) + " thank-you visitors were not seen on the register page first — " +
+        "likely a route Google Analytics does not join up (such as payment on another site), so read the step-by-step rate as a floor." : "");
+  }
+
+  function renderWebSources(p) {
+    var t = document.getElementById("webSources");
+    t.textContent = "";
+    var rows = {}, more = {};
+    p.sources.forEach(function (s) {
+      if (s.country !== webCountry) return;
+      if (s.users === null) { more[s.step] = s.source; return; }
+      var k = s.channel + "|" + s.source + "|" + s.medium;
+      var r = rows[k] = rows[k] || { channel: s.channel, source: s.source, medium: s.medium };
+      r[s.step] = s.users;
+    });
+    var list = Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (x, y) {
+      return (y.register || 0) - (x.register || 0) || (y.thankyou || 0) - (x.thankyou || 0) ||
+             (y.ie_page || 0) - (x.ie_page || 0) || x.source.localeCompare(y.source);
+    });
+    var thead = el("thead"), hr = el("tr");
+    [["Channel", "name"], ["Source / medium", "left"], ["IE page"], ["Register"], ["Thank-you"], ["Register → thank-you"]].forEach(function (h) {
+      var th = el("th", h[1] || null, h[0]); th.scope = "col"; hr.appendChild(th);
+    });
+    thead.appendChild(hr); t.appendChild(thead);
+    var tb = el("tbody");
+    function cell(n) {
+      var td = el("td", n === undefined ? "na" : null, n === undefined ? "–" : fmt.format(n));
+      if (n === undefined) td.title = "Fewer than 5 visitors, or not among this page's top 25 sources";
+      return td;
+    }
+    var more2 = document.getElementById("webMore");
+    more2.hidden = list.length <= SOURCES_SHOWN;
+    more2.textContent = webAllSources ? "Show top " + SOURCES_SHOWN : "Show all " + list.length + " sources";
+    more2.onclick = function () { webAllSources = !webAllSources; renderWebSources(webPeriod()); postHeight(); };
+    (webAllSources ? list : list.slice(0, SOURCES_SHOWN)).forEach(function (r) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "name", r.channel));
+      tr.appendChild(el("td", "left", r.source + (r.medium && r.medium !== "(none)" ? " / " + r.medium : "")));
+      PAGE_STEPS.forEach(function (st) { tr.appendChild(cell(r[st])); });
+      var ok = r.register >= 10 && r.thankyou !== undefined;
+      var c = el("td", ok ? null : "na", ok ? pct(r.thankyou, r.register) : "–");
+      if (!ok) c.title = "Shown when at least 10 visitors from this source opened the register page";
+      tr.appendChild(c);
+      tb.appendChild(tr);
+    });
+    if (Object.keys(more).length) {
+      var tr2 = el("tr");
+      tr2.appendChild(el("td", "name", "Smaller sources"));
+      tr2.appendChild(el("td", "left", "not listed one by one"));
+      PAGE_STEPS.forEach(function (st) { tr2.appendChild(el("td", "na", more[st] || "–")); });
+      tr2.appendChild(el("td", "na", ""));
+      tb.appendChild(tr2);
+    }
+    if (!list.length) {
+      var tr3 = el("tr"), td3 = el("td", "left", "No visits recorded for this period.");
+      td3.colSpan = 6; tr3.appendChild(td3); tb.appendChild(tr3);
+    }
+    t.appendChild(tb);
+  }
+
+  function renderWebTrend() {
+    var box = document.getElementById("webTrend");
+    box.textContent = "";
+    if (!V) return;
+    var end = W.provenance.dataEnd, last = V.end < end ? V.end : end;
+    var word = { day: "per day", week: "per week", month: "per month" }[period];
+    document.getElementById("webTrendTitle").textContent = "Page views " + word + " · " + short(V.start) + " – " + short(V.end) + " (US Central)";
+    if (V.start > last) {
+      box.appendChild(el("p", "note", "No website data for these dates yet — page views run through " + short(end) + "."));
+      return;
+    }
+    // the same buckets as the registrations chart, clipped to the days GA has
+    var buckets = [], seen = {};
+    for (var x = V.start; x <= last; x = addDays(x, 1)) {
+      var k = bucketKey(x);
+      if (!seen[k]) { seen[k] = true; buckets.push(k); }
+    }
+    var label = {};
+    (V.periods[period] || []).forEach(function (b) { label[b.key] = b.label; });
+    PAGE_STEPS.forEach(function (st) {
+      var sum = {}, total = 0;
+      W.daily.forEach(function (r) {
+        if (r.country !== webCountry || r.step !== st || r.day < V.start || r.day > last) return;
+        var k = bucketKey(r.day);
+        sum[k] = (sum[k] || 0) + r.views;
+        total += r.views;
+      });
+      var vals = buckets.map(function (k) { return sum[k] || 0; });
+      var max = Math.max.apply(null, vals.concat([1]));
+      var Wd = 600, H = 110, padL = 34, padB = 20, padT = 6, bw = (Wd - padL) / buckets.length;
+      var svg = '<svg viewBox="0 0 ' + Wd + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + STEP_LABEL[st] + ' page views">';
+      [0, 1].forEach(function (f2) {
+        var y = padT + (H - padB - padT) * (1 - f2);
+        svg += '<line class="gl" x1="' + padL + '" x2="' + Wd + '" y1="' + y + '" y2="' + y + '"/>';
+        svg += '<text class="axis" x="' + (padL - 6) + '" y="' + (y + 3) + '" text-anchor="end">' + fmt.format(f2 ? max : 0) + '</text>';
+      });
+      var every = Math.ceil(buckets.length / 6);
+      buckets.forEach(function (k, i) {
+        var h = (H - padB - padT) * vals[i] / max, xx = padL + i * bw + bw * .15, w = Math.max(bw * .7, 1);
+        var name = label[k] || short(k);
+        svg += '<rect class="bar" x="' + xx.toFixed(1) + '" y="' + (H - padB - h).toFixed(1) + '" width="' + w.toFixed(1) +
+               '" height="' + Math.max(h, 0).toFixed(1) + '"><title>' + name + ': ' + fmt.format(vals[i]) + ' views</title></rect>';
+        if (i % every === 0) svg += '<text class="axis" x="' + (xx + w / 2).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle">' + name + '</text>';
+      });
+      var mini = el("div", "mini");
+      var h4 = el("h4", null, STEP_LABEL[st]);
+      h4.appendChild(el("span", "num", fmt.format(total)));
+      mini.appendChild(h4);
+      var holder = el("div");
+      holder.innerHTML = svg + "</svg>";
+      mini.appendChild(holder);
+      box.appendChild(mini);
+    });
+  }
+
   function render() {
-    renderHero(); renderBoard(); renderChart(); renderTables();
+    renderHero(); renderBoard(); renderChart(); renderTables(); renderWeb();
     postHeight();
   }
 
@@ -512,7 +790,7 @@
       Array.prototype.forEach.call(document.querySelectorAll("#periodSeg button"), function (b) {
         b.setAttribute("aria-pressed", b === btn ? "true" : "false");
       });
-      if (V) { renderChart(); renderTables(); postHeight(); }
+      if (V) { renderChart(); renderTables(); renderWeb(); postHeight(); }
     });
   });
 
@@ -566,7 +844,15 @@
       postHeight();
     });
 
-  window.__ieHoliday = { compute: compute, clampRange: clampRange, get V() { return V; },
+  fetch(WEB_URL, { cache: "no-store" })
+    .then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || ("HTTP " + r.status)); });
+      return r.json();
+    })
+    .then(function (web) { W = web; setupWeb(); renderWeb(); postHeight(); })
+    .catch(function (e) { webError = e.message; renderWeb(); postHeight(); });
+
+  window.__ieHoliday = { compute: compute, clampRange: clampRange, get V() { return V; }, get W() { return W; },
                          setPeriod: function (p) { period = p; }, setRange: function (f, t) { applyRange(f, t); } };
 })();
 </script>

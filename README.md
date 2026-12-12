@@ -39,6 +39,7 @@ Every report is `s3://<bucket>/dashboards/registrations/<name>.json`, uploaded b
 | Margazhi (Other group) | `dash-margazhi` | `dash_margazhi.yml` |
 | Website - IE, Website - IEO | — | none yet: Google Analytics is not in the warehouse; the tabs show "coming soon" |
 | IE 2026 holiday (IE group; also `/ie-2026-holiday/`) | `ie-2026-holiday` | `ie_2026_holiday.yml` |
+| IE 2026 holiday → Website traffic | `ie-2026-holiday-web` | none: Google Analytics, built by `tools/ga/ie_holiday_web.py` (`publish_dashboard_reports.sh --ga-only --upload` refreshes just this one) |
 
 Until a report is uploaded, its tab shows "… could not be loaded — has not been published
 to S3 yet" instead of numbers.
@@ -191,6 +192,14 @@ America, Unassigned), and a Day / Week / Month switch with a daily chart and two
   sub-centres roll up to their main centre; centres not on the list go to their region's
   "Other". If the CSV changes, run `Campaigns/IEO-2026/city_values.py` and paste its output
   into the report (see the script).
+- **Website traffic** (bottom section): Google Analytics for isha.sadhguru.org (property
+  249521260), US or Canada, IE page → enroll section → register → thank-you. Visitors,
+  sources and the step-by-step path come for fixed periods (yesterday, last 7 / 28 days,
+  campaign to date, same dates last year) because unique visitors cannot be summed over
+  days; page views follow the date filter. The enroll-section step reads "Not tracked yet"
+  until the website sends `ieo_enroll_section_view` / `ieo_enroll_click`. Data:
+  `/api/reports/ie-2026-holiday-web`, loaded separately — if it is missing, only this
+  section says so.
 - In the dashboard it appears under **IE → IE 2026 holiday** (shown in a frame, with an
   "Open full page" link). The page is NOT copied by `sync_page.py`; edit it here.
 - With the campaign dates selected: before Dec 14 it says "Campaign starts in N days" with
@@ -201,7 +210,9 @@ America, Unassigned), and a Day / Week / Month switch with a daily chart and two
 Off by default. To make ONLY this page and its data public:
 
 1. Netlify → Site configuration → Environment variables → add
-   `DASHBOARD_PUBLIC_REPORTS` = `ie-2026-holiday` (scope: Edge functions).
+   `DASHBOARD_PUBLIC_REPORTS` = `ie-2026-holiday,ie-2026-holiday-web` (scope: Edge functions).
+   The second slug is the page's website-traffic section; leave it out and that section
+   asks anonymous visitors for the password.
 2. Trigger a deploy.
 
 Then `https://<site>.netlify.app/ie-2026-holiday/` opens without a password; the dashboard

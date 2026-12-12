@@ -33,6 +33,9 @@ export const REPORTS = Object.fromEntries([
   "dash-msr",
   "dash-margazhi",
   "ie-2026-holiday",
+  // Google Analytics web traffic for the holiday page — not a warehouse report; built by
+  // data-analysis-scripts/tools/ga/ie_holiday_web.py (publish_dashboard_reports.sh --ga-only).
+  "ie-2026-holiday-web",
 ].map((name) => [name, `${PREFIX}${name}.json`]));
 
 function env(name) {
