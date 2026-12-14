@@ -193,13 +193,15 @@ America, Unassigned), and a Day / Week / Month switch with a daily chart and two
   "Other". If the CSV changes, run `Campaigns/IEO-2026/city_values.py` and paste its output
   into the report (see the script).
 - **Website traffic** (bottom section): Google Analytics for isha.sadhguru.org (property
-  249521260), US or Canada, IE page → enroll section → register → thank-you. Visitors,
-  sources and the step-by-step path come for fixed periods (yesterday, last 7 / 28 days,
-  campaign to date, same dates last year) because unique visitors cannot be summed over
-  days; page views follow the date filter. The enroll-section step reads "Not tracked yet"
-  until the website sends `ieo_enroll_section_view` / `ieo_enroll_click`. Data:
-  `/api/reports/ie-2026-holiday-web`, loaded separately — if it is missing, only this
-  section says so.
+  249521260), US or Canada: IE page → register → thank-you (conversion). Everything is
+  VISITS (GA sessions), which add up across days, so the page's date filter and its own
+  Day / Week / Month switch apply to every number; unique people do not add up and are
+  not shown. Register visits are split by where the visit started (IE page / straight to
+  register / elsewhere), which gives the IE → register rate. Each row's **Show** opens its
+  channel breakdown (Google, email, ads …), each channel with an (i) explanation; every
+  number explains itself on hover or tap. Days are GA's (India time), so figures match
+  GA's own reports. Data: `/api/reports/ie-2026-holiday-web`, loaded separately — if it
+  is missing, only this section says so.
 - In the dashboard it appears under **IE → IE 2026 holiday** (shown in a frame, with an
   "Open full page" link). The page is NOT copied by `sync_page.py`; edit it here.
 - With the campaign dates selected: before Dec 14 it says "Campaign starts in N days" with
