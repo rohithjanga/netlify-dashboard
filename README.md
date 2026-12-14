@@ -174,7 +174,7 @@ npx netlify dev             # http://localhost:8888, real S3 via your .env
 
 ## IE 2026 holiday page
 
-`public/ie-2026-holiday/index.html` — the holiday campaign (Dec 14, 2026 – Jan 15, 2027)
+`public/ie-2026-holiday/index.html` — "IE 2026 Holiday Campaign" (Dec 14, 2026 – Jan 15, 2027)
 in the style of ieo-leaderboard.vercel.app: overall total and region totals, three region
 columns (West / Midwest / East) ranking city centres by total with each city's new
 registrations on the latest day, a "not in a region" row (Latin America, Outside North
@@ -193,15 +193,17 @@ America, Unassigned), and a Day / Week / Month switch with a daily chart and two
   "Other". If the CSV changes, run `Campaigns/IEO-2026/city_values.py` and paste its output
   into the report (see the script).
 - **Website traffic** (bottom section): Google Analytics for isha.sadhguru.org (property
-  249521260), US or Canada: IE page → register → thank-you (conversion). Everything is
-  VISITS (GA sessions), which add up across days, so the page's date filter and its own
-  Day / Week / Month switch apply to every number; unique people do not add up and are
-  not shown. Register visits are split by where the visit started (IE page / straight to
-  register / elsewhere), which gives the IE → register rate. Each row's **Show** opens its
+  249521260), US or Canada, in US Central days: IE page views, Clicked Register
+  (register-page views), Conversions (IE purchases completed on the website, one per
+  transaction id) and Conversion rate (Conversions ÷ Clicked Register). All are event
+  counts, rebuilt from GA's hourly figures into Central days, so they add up over any
+  dates: the page's date filter and its own Day / Week / Month switch apply to every
+  number. Views include reloads, so they are not people. Each row's **Show** opens its
   channel breakdown (Google, email, ads …), each channel with an (i) explanation; every
-  number explains itself on hover or tap. Days are GA's (India time), so figures match
-  GA's own reports. Data: `/api/reports/ie-2026-holiday-web`, loaded separately — if it
-  is missing, only this section says so.
+  number explains itself on hover or tap. Conversions are not the registration count
+  (website only vs. website + apps; the warehouse loads overnight). Data:
+  `/api/reports/ie-2026-holiday-web`, loaded separately — if it is missing, only this
+  section says so.
 - In the dashboard it appears under **IE → IE 2026 holiday** (shown in a frame, with an
   "Open full page" link). The page is NOT copied by `sync_page.py`; edit it here.
 - With the campaign dates selected: before Dec 14 it says "Campaign starts in N days" with

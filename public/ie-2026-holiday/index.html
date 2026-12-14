@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IE 2026 Holiday</title>
+<title>IE 2026 Holiday Campaign</title>
 <meta name="description" content="Inner Engineering Online registrations by city centre and region — the 2026 holiday campaign, or any dates in the last 18 months.">
 <!--
   IE 2026 holiday campaign page. Styled after ieo-leaderboard.vercel.app.
@@ -115,7 +115,7 @@
   /* website traffic (Google Analytics) */
   .web-controls { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
   .seg button:focus-visible, .src-btn:focus-visible, .tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .funnel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin: .4rem 0 .2rem; }
+  .funnel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: .4rem 0 .2rem; }
   .step { border: 1px solid var(--line); border-radius: 14px; padding: .8rem .9rem; background: rgba(0, 0, 0, .18); }
   .step .lbl { margin: 0; color: var(--text-muted); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
   .step .val { margin: .25rem 0 0; font-size: 1.7rem; font-weight: 800; color: var(--score); font-variant-numeric: tabular-nums; }
@@ -123,7 +123,6 @@
   .step .pct { margin: .25rem 0 0; font-size: .9rem; color: var(--text-main); font-weight: 700; }
   .step .sub { margin: .3rem 0 0; font-size: .8rem; color: var(--text-muted); line-height: 1.45; }
   .step .sub b { color: var(--text-main); font-variant-numeric: tabular-nums; }
-  .path-note { margin: .7rem 0 0; color: var(--text-main); font-size: .88rem; line-height: 1.5; }
   [data-tip] { cursor: help; }
   .tip { display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; margin-left: .3rem;
          border-radius: 50%; border: 1px solid rgba(255, 255, 255, .45); color: var(--text-muted); font-size: .68rem; font-weight: 800;
@@ -145,7 +144,7 @@
            border: 1px solid rgba(255, 147, 45, .45); background: rgba(8, 11, 47, .6); }
   footer { margin-top: 2rem; text-align: center; color: var(--text-muted); font-size: .8rem; }
 
-  @media (max-width: 980px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 980px) { .board, .funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) {
     .board, .funnel { grid-template-columns: 1fr; }
     .page { width: calc(100vw - 2rem); padding-top: 1.5rem; }
@@ -158,7 +157,7 @@
 <div class="page" id="app">
   <header class="hero">
     <p class="hero-kicker">Inner Engineering</p>
-    <h1 class="hero-title condensed">IE 2026 Holiday</h1>
+    <h1 class="hero-title condensed">IE 2026 Holiday Campaign</h1>
     <p class="hero-meta" id="dates">City center leaderboard · loading…</p>
     <span class="status" id="status" hidden></span>
     <form class="filter" id="filter" aria-label="Date range">
@@ -202,8 +201,12 @@
         Counts are new Inner Engineering Online registrations on the North America platform, by the
         registrant's satsang center, per day in US Central time. Sub-centers are included in their main
         city center (San Francisco = SF City, East Bay and South Bay; Toronto = all Toronto centers).
-        “Other” is a center in that region that is not one of the main city centers. Latin America,
-        Outside North America and Unassigned are shown separately and included in the overall total.
+        “Other” is a center in that region that is not one of the main city centers, or — for someone
+        with no center of their own in Salesforce (OTHER-USA, OTHER-CA, Out of North America) — a home
+        address in that region's states or provinces. People with no center are placed by address:
+        Latin America (Mexico, Central and South America, the Caribbean), Other countries (outside the
+        Americas), or Unassigned (no usable address). These three are shown separately and included in
+        the overall total.
       </p>
     </section>
 
@@ -227,7 +230,6 @@
       </div>
       <div id="webBody">
         <div class="funnel" id="webFunnel"></div>
-        <p class="path-note" id="webPath"></p>
         <h3 id="webTableTitle">By day</h3>
         <div class="table-wrap"><table id="webTable"></table></div>
         <p class="note" id="webNote"></p>
@@ -243,7 +245,9 @@
   "use strict";
   var DATA_URL = "/api/reports/ie-2026-holiday";
   var REGIONS = ["West", "Midwest", "East"];
-  var OUTSIDE = ["Latin America", "Outside North America", "Unassigned"];
+  // Groups outside the three regions (Latin America, Other countries, Unassigned), taken
+  // from the report's own `centers` rows so a renamed group needs no change here.
+  var OUTSIDE = [];
   var fmt = new Intl.NumberFormat("en-US");
   var embedded = window.self !== window.top;
   if (embedded) document.body.classList.add("embedded");
@@ -554,11 +558,11 @@
   // ---- website traffic (Google Analytics) ----
   // A second report, /api/reports/ie-2026-holiday-web (data-analysis-scripts/tools/ga/
   // ie_holiday_web.py). Loaded on its own: if it is missing, only this section says so.
-  // Every figure is VISITS (GA sessions). Visits add up across days, so the date filter
-  // and the Day / Week / Month rows are plain sums of the daily rows, and every number
-  // on screen agrees with every other. Unique people would not add up, so none are shown.
-  // GA days are India-time days (the GA property's setting); the filter's dates are
-  // applied to them as they are.
+  // Every figure is an EVENT count per US Central day: IE and register page views, and
+  // IE purchases (one per transaction id). Events add up across days, so the date filter
+  // and the Day / Week / Month rows are plain sums of the daily rows, and every number on
+  // screen agrees with every other. Visits and unique people would not add up (or could
+  // not be put in Central days), so none are shown.
   var WEB_URL = "/api/reports/ie-2026-holiday-web";
   var W = null, webError = null, webCountry = "US", webGrain = "day", webOpen = {};
   var WD = null, WC = null;                // daily / channel rows as objects
@@ -586,7 +590,7 @@
     "Unassigned": "Google Analytics could not sort the visit into a group — usually a link with tracking tags it does not recognise.",
     "(not set)": "Google Analytics recorded no source for the visit."
   };
-  var OVER100 = " It can pass 100% over a few days: payment happens on another site, so the return to the thank-you page often counts as a new visit, and some people open the register page one day and finish on another.";
+  var OVER100 = " Register-page views include reloads and people who look and leave, so this is a share of page opens, not of people.";
   function pct(a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "–"; }
   function plural(n, w) { return fmt.format(n) + " " + w + (n === 1 ? "" : "s"); }
   function objects(t) {
@@ -627,15 +631,23 @@
     });
     return out;
   }
-  function blank() { return { ie_page: z(), register: z(), thankyou: z() }; function z() { return { visits: 0, ie: 0, reg: 0, other: 0 }; } }
-  function add(t, r) { var x = t[r.step]; x.visits += r.visits; x.ie += r.landedIePage; x.reg += r.landedRegister; x.other += r.landedElsewhere; }
+  // Internally every count sits in t[step].visits (step = ie_page / register / thankyou),
+  // whatever the file measures it in: IE and register page views, and purchases.
+  function blank() { return { ie_page: { visits: 0 }, register: { visits: 0 }, thankyou: { visits: 0 } }; }
+  function add(t, r) { t[r.step].visits += r.visits; }
+  function perStep(o) {                    // one file row -> one record per step
+    return [["ie_page", o.ieViews], ["register", o.registerViews], ["thankyou", o.conversions]]
+      .filter(function (x) { return x[1]; })
+      .map(function (x) { return { day: o.day, country: o.country, channel: o.channel, step: x[0], visits: x[1] }; });
+  }
+  function flat(list) { return [].concat.apply([], list); }
 
   function setupWeb() {
-    if (!W.daily || !W.daily.columns) {
+    if (!W.daily || !W.daily.columns || W.daily.columns.indexOf("conversions") === -1) {
       webError = "the website-traffic file is in an older format — republish it (data-analysis-scripts: python3 -m tools.ga.ie_holiday_web --s3)";
       return;
     }
-    WD = objects(W.daily); WC = objects(W.channels);
+    WD = flat(objects(W.daily).map(perStep)); WC = flat(objects(W.channels).map(perStep));
     function wire(groupId, attr, set) {
       Array.prototype.forEach.call(document.querySelectorAll("#" + groupId + " button"), function (btn) {
         btn.addEventListener("click", function () {
@@ -663,16 +675,18 @@
     var pv = W.provenance, r = webRange();
     sub.textContent = "isha.sadhguru.org · " + COUNTRY_NAME[webCountry] + " pages · Google Analytics" +
       (pv.generatedAt ? " · updated " + new Date(pv.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" }) : "");
-    var funnel = document.getElementById("webFunnel"), pathNote = document.getElementById("webPath"), table = document.getElementById("webTable");
-    funnel.textContent = ""; pathNote.textContent = ""; table.textContent = "";
+    var funnel = document.getElementById("webFunnel"), table = document.getElementById("webTable");
+    funnel.textContent = ""; table.textContent = "";
     document.getElementById("webTableTitle").textContent = "By " + webGrain;
     var clipped = r.from !== V.start || r.to !== V.end;
     document.getElementById("webNote").textContent =
       (r.empty ? "No website data for these dates: it covers " + short(pv.dataStart) + ", " + pv.dataStart.slice(0, 4) + " – " + short(pv.dataEnd) + ", " + pv.dataEnd.slice(0, 4) + ". "
                : clipped ? "Website data covers " + short(pv.dataStart) + ", " + pv.dataStart.slice(0, 4) + " – " + short(pv.dataEnd) + ", " + pv.dataEnd.slice(0, 4) + ", so this shows " + short(r.from) + " – " + short(r.to) + ". " : "") +
-      "A visit is one sitting on the website (a Google Analytics session). One person can make several visits, so visits are not the same as people, but unlike people they add up across days. " +
-      "Figures are Google Analytics estimates and use its days, which run on India time: a day here starts at about 12:30 pm US Central the day before. " +
-      "Google Analytics only counts visitors who accept its cookies, so thank-you visits run below the registrations counted above.";
+      "IE page views and Clicked Register count every time the page was opened (reloads and repeat visits included), so they are not people. " +
+      "Conversions count IE purchases completed on the website, each purchase once. Days are US Central, like the registrations above " +
+      "(rebuilt from Google Analytics' hourly figures; up to 30 minutes around midnight can land on the neighbouring day), and website data runs to yesterday. " +
+      "Conversions will not equal the registrations at the top: those also include the mobile apps, and they are loaded into the warehouse overnight. " +
+      "Google Analytics also misses visitors who block its cookies.";
     if (r.empty) return;
 
     // totals and buckets, one pass over the daily rows
@@ -684,66 +698,34 @@
     });
     var span = short(r.from) + (r.from === r.to ? "" : " – " + short(r.to));
     renderWebCards(funnel, tot, span);
-    renderWebPath(pathNote, tot, span);
     renderWebTable(table, buckets, tot, { key: "all", from: r.from, to: r.to, label: "All dates", span: "from " + short(r.from) + " to " + short(r.to) });
   }
 
+  var RATE_TIP = "Conversions ÷ Clicked Register: purchases per register-page view.";
   function renderWebCards(box, t, span) {
     var ie = t.ie_page, rg = t.register, ty = t.thankyou;
-    function card(label, labelTip, n, nTip) {
+    function card(label, labelTip, value, valueTip) {
       var c = el("div", "step");
       var l = el("p", "lbl", label); l.appendChild(tip(labelTip)); c.appendChild(l);
-      c.appendChild(said(el("p", "val", fmt.format(n)), nTip));
+      c.appendChild(said(el("p", "val", value), valueTip));
       box.appendChild(c);
-      return c;
     }
-    function line(c, cls, parts) {          // parts: strings, or [number, tip]
-      var p = el("p", cls);
-      parts.forEach(function (x) {
-        if (typeof x === "string") p.appendChild(document.createTextNode(x));
-        else p.appendChild(said(el("b", null, x[0]), x[1]));
-      });
-      c.appendChild(p);
-    }
-    var c1 = card("IE page visits", "Visits to the Inner Engineering page (isha.sadhguru.org/" + webCountry.toLowerCase() + "/en/inner-engineering) in the chosen dates. A visit is one sitting on the site; the same person coming back another day counts again.",
-                  ie.visits, fmt.format(ie.visits) + " visits to the IE page " + span + ".");
-    line(c1, "sub", [[fmt.format(ie.ie), fmt.format(ie.ie) + " visits began on the IE page itself (it was the first page they opened)."], " began here · ",
-                     [fmt.format(ie.visits - ie.ie), fmt.format(ie.visits - ie.ie) + " visits reached the IE page from another page of isha.sadhguru.org."], " came from another page of the site"]);
-
-    var c2 = card("Register page visits", "Visits that opened the register page (…/inner-engineering/register), the form people fill in to sign up.",
-                  rg.visits, fmt.format(rg.visits) + " visits to the register page " + span + ".");
-    line(c2, "pct", [[pct(rg.visits, ie.visits), "Register-page visits ÷ IE-page visits (" + fmt.format(rg.visits) + " ÷ " + fmt.format(ie.visits) + "). A simple ratio: most register visits did not come through the IE page — see the split below."], " of IE-page visits"]);
-    line(c2, "sub", [[fmt.format(rg.ie), fmt.format(rg.ie) + " register visits started on the IE page and went on to the register page in the same visit."], " started on the IE page · ",
-                     [fmt.format(rg.reg), fmt.format(rg.reg) + " register visits started on the register page itself — they came straight in from an email, ad, app or saved link."], " came straight to register · ",
-                     [fmt.format(rg.other), fmt.format(rg.other) + " register visits started on some other page of isha.sadhguru.org."], " started elsewhere on the site"]);
-
-    var c3 = card("Thank-you page visits", "Visits that reached the thank-you page shown after a registration goes through. This is the conversion.",
-                  ty.visits, fmt.format(ty.visits) + " visits reached the thank-you page " + span + ".");
-    line(c3, "pct", [[pct(ty.visits, rg.visits), "Thank-you visits ÷ register-page visits (" + fmt.format(ty.visits) + " ÷ " + fmt.format(rg.visits) + ")." + OVER100], " of register-page visits"]);
-    line(c3, "sub", ["Reaching this page means the registration went through."]);
-  }
-
-  function renderWebPath(p, t, span) {
-    var ie = t.ie_page, rg = t.register;
-    if (!ie.ie && !rg.visits) { p.textContent = "No visits recorded " + span + "."; return; }
-    p.appendChild(document.createTextNode("IE page → register: of "));
-    p.appendChild(said(el("b", null, fmt.format(ie.ie)), "Visits that began on the IE page, " + span + "."));
-    p.appendChild(document.createTextNode(" visits that began on the IE page, "));
-    p.appendChild(said(el("b", null, fmt.format(rg.ie)), "Of those, visits that went on to the register page."));
-    p.appendChild(document.createTextNode(" went on to the register page ("));
-    p.appendChild(said(el("b", null, pct(rg.ie, ie.ie)), fmt.format(rg.ie) + " ÷ " + fmt.format(ie.ie) + "."));
-    p.appendChild(document.createTextNode("). " + (rg.visits ? pct(rg.reg, rg.visits) + " of register visits came straight to the register page without the IE page first." : "")));
+    card("IE page views", "How many times the Inner Engineering page (isha.sadhguru.org/" + webCountry.toLowerCase() + "/en/inner-engineering) was opened. Reloads and repeat visits by the same person count each time.",
+         fmt.format(ie.visits), "The IE page was opened " + fmt.format(ie.visits) + " times " + span + ".");
+    card("Clicked Register", "How many times the register page was opened — by clicking Register on the IE page, or through a direct link from an email, ad or the app. Reloads count each time.",
+         fmt.format(rg.visits), "The register page was opened " + fmt.format(rg.visits) + " times " + span + ".");
+    card("Conversions", "Inner Engineering purchases completed on the website (recorded on the thank-you page after payment), each purchase counted once.",
+         fmt.format(ty.visits), fmt.format(ty.visits) + " IE purchases on the website " + span + ".");
+    card("Conversion rate", RATE_TIP + OVER100,
+         pct(ty.visits, rg.visits), fmt.format(ty.visits) + " conversions ÷ " + fmt.format(rg.visits) + " register-page views, " + span + ".");
   }
 
   var WEB_COLS = [
     { key: "label", head: null },
-    { key: "ie", head: "IE page visits", tip: "Visits to the IE page.", say: function (t) { return fmt.format(t.ie_page.visits) + " IE-page visits"; }, v: function (t) { return t.ie_page.visits; } },
-    { key: "rg", head: "Register visits", tip: "Visits to the register page.", say: function (t) { return fmt.format(t.register.visits) + " register-page visits"; }, v: function (t) { return t.register.visits; } },
-    { key: "rgr", head: "Register ÷ IE", tip: "Register-page visits divided by IE-page visits.", rate: function (t) { return [t.register.visits, t.ie_page.visits]; } },
-    { key: "rgi", head: "…started on IE page", tip: "Register visits that started on the IE page and went on to register in the same visit.", say: function (t) { return fmt.format(t.register.ie) + " register visits started on the IE page"; }, v: function (t) { return t.register.ie; } },
-    { key: "rgd", head: "…came straight in", tip: "Register visits that started on the register page itself (from an email, ad, app or saved link).", say: function (t) { return fmt.format(t.register.reg) + " register visits came straight to the register page"; }, v: function (t) { return t.register.reg; } },
-    { key: "ty", head: "Thank-you visits", tip: "Visits that reached the thank-you page — the registration went through.", say: function (t) { return fmt.format(t.thankyou.visits) + " thank-you visits"; }, v: function (t) { return t.thankyou.visits; } },
-    { key: "tyr", head: "Thank-you ÷ register", tip: "Thank-you visits divided by register-page visits: the conversion rate." + OVER100, rate: function (t) { return [t.thankyou.visits, t.register.visits]; } }
+    { key: "ie", head: "IE page views", tip: "Times the IE page was opened (reloads included).", say: function (t) { return "IE page opened " + fmt.format(t.ie_page.visits) + " times"; }, v: function (t) { return t.ie_page.visits; } },
+    { key: "rg", head: "Clicked Register", tip: "Times the register page was opened (reloads included).", say: function (t) { return "Register page opened " + fmt.format(t.register.visits) + " times"; }, v: function (t) { return t.register.visits; } },
+    { key: "ty", head: "Conversions", tip: "IE purchases completed on the website, each counted once.", say: function (t) { return fmt.format(t.thankyou.visits) + " IE purchases on the website"; }, v: function (t) { return t.thankyou.visits; } },
+    { key: "tyr", head: "Conversion rate", tip: RATE_TIP + OVER100, rate: function (t) { return [t.thankyou.visits, t.register.visits]; } }
   ];
 
   function renderWebTable(table, buckets, tot, all) {
@@ -755,7 +737,7 @@
       hr.appendChild(th);
     });
     var ths = el("th", null, "Sources"); ths.scope = "col";
-    ths.appendChild(tip("Where the visits came from (Google, email, ads …). Open it for any row to see the split."));
+    ths.appendChild(tip("How people arrived (Google, email, ads …). Open it for any row to see the split."));
     hr.appendChild(ths);
     thead.appendChild(hr); table.appendChild(thead);
     var tb = el("tbody");
@@ -768,7 +750,7 @@
         if (c.rate) {
           var ab = c.rate(b.t), ok = ab[1] > 0;
           td = el("td", ok ? null : "na", pct(ab[0], ab[1]));
-          said(td, ok ? c.head + " " + b.span + ": " + fmt.format(ab[0]) + " ÷ " + fmt.format(ab[1]) + " = " + pct(ab[0], ab[1]) + "." : "No visits to divide by " + b.span + ".");
+          said(td, ok ? c.head + " " + b.span + ": " + fmt.format(ab[0]) + " ÷ " + fmt.format(ab[1]) + " = " + pct(ab[0], ab[1]) + "." : "Nothing to divide by " + b.span + ".");
         } else {
           var n = c.v(b.t);
           td = said(el("td", n ? null : "zero", fmt.format(n)), c.say(b.t) + " " + b.span + ".");
@@ -798,24 +780,25 @@
     });
     var tr = el("tr", "src-row"), td = el("td");
     td.colSpan = WEB_COLS.length + 1;
-    td.appendChild(el("p", "section-sub", "Where visits " + b.span + " came from:"));
+    td.appendChild(el("p", "section-sub", "How people arrived on the site, " + b.span + ". Each page view and purchase is credited to how the visit it happened in began, " +
+      "so a person who returns another way (for example from an email) can show under a second channel, and a channel can occasionally show more conversions than register clicks."));
     var t = el("table"), th = el("thead"), h = el("tr");
-    [["Channel", "left"], ["IE page visits"], ["Register visits"], ["Thank-you visits"], ["Thank-you ÷ register"]].forEach(function (x) {
+    [["Channel", "left"], ["IE page views"], ["Clicked Register"], ["Conversions"], ["Conversion rate"]].forEach(function (x) {
       var c = el("th", x[1] || null, x[0]); c.scope = "col"; h.appendChild(c);
     });
     th.appendChild(h); t.appendChild(th);
     var body = el("tbody");
-    if (!list.length) { var e = el("tr"), ec = el("td", "left", "No visits recorded."); ec.colSpan = 5; e.appendChild(ec); body.appendChild(e); }
+    if (!list.length) { var e = el("tr"), ec = el("td", "left", "Nothing recorded."); ec.colSpan = 5; e.appendChild(ec); body.appendChild(e); }
     list.forEach(function (ch) {
       var v = by[ch], r2 = el("tr");
       var n = el("td", "left", ch); n.appendChild(tip(CHANNEL_INFO[ch] || "A Google Analytics channel group."));
       r2.appendChild(n);
-      [["ie_page", "IE-page visits"], ["register", "register-page visits"], ["thankyou", "thank-you visits"]].forEach(function (s) {
+      [["ie_page", "IE-page views"], ["register", "register-page views"], ["thankyou", "conversions"]].forEach(function (s) {
         r2.appendChild(said(el("td", v[s[0]] ? null : "zero", fmt.format(v[s[0]])), fmt.format(v[s[0]]) + " " + s[1] + " from " + ch + " " + b.span + "."));
       });
       var ok = v.register >= 10;
       r2.appendChild(said(el("td", ok ? null : "na", ok ? pct(v.thankyou, v.register) : "–"),
-        ok ? fmt.format(v.thankyou) + " ÷ " + fmt.format(v.register) + "." : "Shown when at least 10 register visits came from this channel — fewer is too few for a rate."));
+        ok ? fmt.format(v.thankyou) + " ÷ " + fmt.format(v.register) + "." : "Shown when the register page was opened at least 10 times from this channel — fewer is too few for a rate."));
       body.appendChild(r2);
     });
     if (list.length > 1) {
@@ -908,7 +891,15 @@
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || ("HTTP " + r.status)); });
       return r.json();
     })
-    .then(function (report) { R = report; setupFilter(); })
+    .then(function (report) {
+      R = report;
+      report.centers.forEach(function (c) {
+        if (REGIONS.indexOf(c.region) === -1 && OUTSIDE.indexOf(c.region) === -1) OUTSIDE.push(c.region);
+      });
+      var rank = ["Latin America", "Other countries", "Unassigned"];
+      OUTSIDE.sort(function (a, b) { return (rank.indexOf(a) + 1 || 9) - (rank.indexOf(b) + 1 || 9) || a.localeCompare(b); });
+      setupFilter();
+    })
     .catch(function (e) {
       var main = document.getElementById("main");
       main.textContent = "";
